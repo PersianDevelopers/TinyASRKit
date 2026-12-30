@@ -42,6 +42,20 @@ import Testing
         #expect(try await finalWords([Float](repeating: 0, count: 3 * 16_000), in: session).isEmpty)
     }
 
+    /// Half a second of the Georgian clip: "pyramid", over before the engine has shown any words.
+    @Test func aShortWordRightBeforeTheEndIsKept() async throws {
+        let word = Array(try Clip.georgian.samples()[27_200..<35_200])
+        #expect(try await finalWords(word, in: try await session(for: .georgian)).text == "Პირამიდა")
+    }
+
+    @Test func silenceAfterSpeechDoesNotInventAWord() async throws {
+        let session = try await TestData.model("bg-sr-hr-bs-sl-mk").liveSession(language: "sl")
+        for piece in (try Clip.english.samples() + [Float](repeating: 0, count: 8 * 16_000)).pieces(of: 1_600) {
+            _ = try await session.push(piece)
+        }
+        #expect(try await session.finish().finalWords.isEmpty)
+    }
+
     @Test func brokenSamplesAreTreatedAsSilence() async throws {
         let broken: [Float] = [.nan, .infinity, -.infinity]
         let second = (0..<16_000).map { broken[$0 % 3] }

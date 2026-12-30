@@ -55,9 +55,12 @@ public actor LiveSession {
     /// Owns the engine's session, and keeps the model it reads from alive.
     private final class Engine {
         private let model: SpeechModel
+        private let code: String
         private let handle: OpaquePointer
         /// Whether the engine has heard something it has not made final yet.
         private var hasProvisionalWords = false
+        /// The audio since the last final words, but no more than five seconds.
+        private var recent: [Float] = []
 
         init(model: SpeechModel, language: String, savesPower: Bool) throws {
             let code = try model.code(for: language)
@@ -67,25 +70,34 @@ public actor LiveSession {
             }
             guard let session else { throw TinyASRError.unexpectedResponse(reason) }
             self.model = model
+            self.code = code
             handle = session
         }
 
         deinit { tinyasr_session_free(handle) }
 
         func push(_ samples: [Float]) throws -> [LiveEvent] {
+            let samples = usableSamples(samples)
             let events = try events(
-                usableSamples(samples).withUnsafeBufferPointer {
-                    tinyasr_session_push(handle, $0.baseAddress, $0.count)
-                })
-            for case .provisional(let words) in events { hasProvisionalWords = !words.isEmpty }
+                samples.withUnsafeBufferPointer { tinyasr_session_push(handle, $0.baseAddress, $0.count) })
+            recent += samples
+            recent.removeFirst(max(0, recent.count - 5 * 16_000))
+            for event in events {
+                switch event {
+                case .final(let words) where !words.isEmpty: recent = []
+                case .provisional(let words): hasProvisionalWords = !words.isEmpty
+                default: break
+                }
+            }
             return events
         }
 
-        /// Some models end silence with a word nobody said, such as "Hvala." in Slovenian. Such a word appears from
-        /// nowhere here, while a spoken one was provisional first.
+        /// Some models end silence with a word nobody said, such as "Hvala." in Slovenian. Like a very short word that
+        /// was spoken, it appears from nowhere here, so the engine's voice detector decides which of the two it is.
         func finish() throws -> [LiveEvent] {
             let events = try events(tinyasr_session_finish(handle))
-            return hasProvisionalWords ? events : []
+            if hasProvisionalWords || events.isEmpty { return events }
+            return try RecordedSpeech.words(in: recent, model: model, code: code).isEmpty ? [] : events
         }
 
         private func events(_ json: UnsafePointer<CChar>?) throws -> [LiveEvent] {

@@ -39,18 +39,18 @@ public final class SpeechModel: Sendable {
 
     private init(recognizer: URL, voiceDetector: URL, threads: Int) throws {
         let (loaded, reason) = withEngineError { error, size in
-            tinyasr_load_file(
-                recognizer.path(percentEncoded: false), voiceDetector.path(percentEncoded: false), error, size)
+            guarded_load_file(
+                recognizer.path(percentEncoded: false), voiceDetector.path(percentEncoded: false),
+                UInt32(clamping: max(1, threads)), error, size)
         }
         guard let loaded else { throw TinyASRError.unreadableModel(reason) }
-        tinyasr_set_threads(loaded, UInt32(clamping: max(1, threads)))
         handle = loaded
         languages = (0..<tinyasr_lang_count(loaded)).compactMap { index in
             tinyasr_lang(loaded, index).map { String(cString: $0) }
         }
     }
 
-    deinit { tinyasr_free(handle) }
+    deinit { guarded_free(handle) }
 
     /// The engine's spelling of `language`, which must be one of `languages`. The engine itself would accept `uz` and
     /// quietly choose a script.
@@ -60,6 +60,16 @@ public final class SpeechModel: Sendable {
         }
         return code
     }
+
+    /// For the tests: an error inside the engine.
+    func failOnPurpose() throws { try engineCall { guarded_fail(handle, $0, $1) } }
+}
+
+/// Runs an engine call that can fail inside the engine.
+func engineCall<Value>(_ call: (UnsafeMutablePointer<CChar>, Int) -> Value) throws -> Value {
+    let (value, reason) = withEngineError(call)
+    guard reason.isEmpty else { throw TinyASRError.engineFailed(reason) }
+    return value
 }
 
 /// Runs an engine call that reports its reason in a text buffer.

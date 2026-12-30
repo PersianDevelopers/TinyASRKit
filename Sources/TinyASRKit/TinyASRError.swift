@@ -11,6 +11,9 @@ public enum TinyASRError: Error, Equatable {
     case unreadableAudio(String)
     /// The session was already finished. Start a new one.
     case alreadyFinished
+    /// Something went wrong inside the engine, for this reason. This recognition is over; start a new one with the same
+    /// model to go on.
+    case engineFailed(String)
     /// The engine answered with something this package does not understand.
     case unexpectedResponse(String)
 }
@@ -24,6 +27,7 @@ extension TinyASRError: LocalizedError {
             "This model does not recognise “\(code)”. It recognises: \(available.joined(separator: ", "))."
         case .unreadableAudio(let reason): "The audio cannot be read: \(reason)."
         case .alreadyFinished: "This recognition has already finished."
+        case .engineFailed(let reason): "The speech engine failed: \(reason)."
         case .unexpectedResponse(let response): "The speech engine gave an unexpected answer: \(response)"
         }
     }

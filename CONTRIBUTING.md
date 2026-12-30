@@ -7,8 +7,10 @@ scripts/fetch-test-data.sh  # downloads the test models, about 145 MB
 scripts/check.sh            # every check that runs on a pull request
 ```
 
-- The compiled engine is in `Binaries/`. Only a change of engine needs `scripts/build-engine.sh`, which installs Rust
-  inside `.engine/` if you do not have the right version. Commit what it makes.
+- You need Xcode 27.2 on an Apple silicon Mac, and nothing else.
+- The compiled engine is in `Binaries/`. Only a change in `Engine/`, or of the tinyasr commit, needs
+  `scripts/build-engine.sh`, which installs Rust inside `.engine/` if you do not have the right version. Commit what it
+  makes.
 - Write the test first, and see it fail.
 - Every change needs `scripts/check.sh` to end with `All checks passed`.
 - `swift format --in-place --recursive Package.swift Sources Tests` fixes the layout.

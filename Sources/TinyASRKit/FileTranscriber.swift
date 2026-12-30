@@ -98,7 +98,12 @@ public actor FileTranscriber {
     /// Samples outside -1...1 are limited to it, and ones that are not numbers count as silence.
     public func push(_ samples: [Float]) throws -> [Word] {
         guard let speech else { throw TinyASRError.alreadyFinished }
-        return try speech.push(samples)
+        do {
+            return try speech.push(samples)
+        } catch {
+            if case TinyASRError.engineFailed = error { self.speech = nil }
+            throw error
+        }
     }
 
     /// Ends the audio and returns the last words. The transcriber cannot be used after this.

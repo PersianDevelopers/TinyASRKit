@@ -6,7 +6,9 @@ An app that uses TinyASRKit ships the first three. It must show their notices, a
 
 <https://github.com/dkaraush/tinyasr>, by Dmytro Karaush, commit `c2e03f26442ab2e4b9e14c3919a85eede2f86d84`. Code and
 models are under the Apache License 2.0; the text is in
-[tinyasr-LICENSE.txt](Licences/tinyasr-LICENSE.txt). The code is used unchanged.
+[tinyasr-LICENSE.txt](Binaries/tinyasr-LICENSE.txt). The code is changed in four files, so
+that an error in the engine does not end the app: see [Engine/tinyasr.patch](Engine/tinyasr.patch). The added file
+`Engine/guarded.rs` is part of TinyASRKit.
 
 ## Rust standard library 1.101.0
 

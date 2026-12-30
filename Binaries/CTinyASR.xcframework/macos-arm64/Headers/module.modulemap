@@ -1,4 +1,5 @@
 module CTinyASR {
     header "tinyasr.h"
+    header "guarded.h"
     export *
 }

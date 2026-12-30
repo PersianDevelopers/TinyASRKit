@@ -12,16 +12,14 @@ final class RecordedSpeech {
 
     /// - Parameter code: from `SpeechModel.code(for:)`.
     init(model: SpeechModel, code: String) throws {
-        let (file, reason) = withEngineError { error, size in
-            tinyasr_file_new(model.handle, code, Self.beam, error, size)
-        }
-        guard let file else { throw TinyASRError.unexpectedResponse(reason) }
+        let file = try engineCall { guarded_file_new(model.handle, code, Self.beam, $0, $1) }
+        guard let file else { throw TinyASRError.engineFailed("no answer") }
         self.model = model
         self.code = code
         handle = file
     }
 
-    deinit { tinyasr_file_free(handle) }
+    deinit { guarded_file_free(handle) }
 
     static func words(in samples: [Float], model: SpeechModel, code: String) throws -> [Word] {
         let speech = try RecordedSpeech(model: model, code: code)
@@ -33,18 +31,22 @@ final class RecordedSpeech {
 
     /// - Parameter samples: from `usableSamples`.
     func push(_ samples: [Float]) throws -> [Word] {
-        samples.withUnsafeBufferPointer { tinyasr_file_push(handle, $0.baseAddress, $0.count) }
+        try samples.withUnsafeBufferPointer { samples in
+            try engineCall { guarded_file_push(handle, samples.baseAddress, samples.count, $0, $1) }
+        }
         return try readyWords()
     }
 
     func finish() throws -> [Word] {
-        tinyasr_file_finish(handle)
+        try engineCall { guarded_file_finish(handle, $0, $1) }
         return try readyWords()
     }
 
     private func readyWords() throws -> [Word] {
         var words: [Word] = []
-        while let json = tinyasr_file_next(handle) { words += try EngineJSON.words(String(cString: json)) }
+        while let json = try engineCall({ guarded_file_next(handle, $0, $1) }) {
+            words += try EngineJSON.words(String(cString: json))
+        }
         return words
     }
 }

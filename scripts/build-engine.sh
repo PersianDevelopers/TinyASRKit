@@ -41,6 +41,9 @@ git -C "$SOURCE" sparse-checkout set --no-cone /src/ /include/ /Cargo.toml /LICE
 git -C "$SOURCE" fetch -q --depth 1 --filter=blob:none origin "$COMMIT"
 git -C "$SOURCE" checkout -q --force --detach "$COMMIT"
 [ "$(git -C "$SOURCE" rev-parse HEAD)" = "$COMMIT" ] || { echo "tinyasr is not at $COMMIT" >&2; exit 1; }
+# Our changes: errors in the engine are caught instead of ending the app.
+git -C "$SOURCE" apply "$ROOT/Engine/tinyasr.patch"
+cp Engine/guarded.rs "$SOURCE/src/"
 
 # --- Build ---
 unset RUSTFLAGS
@@ -48,10 +51,11 @@ export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$SOURCE=tinyasr"  # unlike R
 libraries=()
 rm -rf "$WORK/headers" "$WORK/CTinyASR.xcframework"
 mkdir -p "$WORK/headers"
-cp "$SOURCE/include/tinyasr.h" "$WORK/headers/"
+cp "$SOURCE/include/tinyasr.h" Engine/guarded.h "$WORK/headers/"
 cat > "$WORK/headers/module.modulemap" <<'MAP'
 module CTinyASR {
     header "tinyasr.h"
+    header "guarded.h"
     export *
 }
 MAP
@@ -73,4 +77,4 @@ mv "$WORK/CTinyASR.xcframework" Binaries/
 cp "$licences" Binaries/Rust-standard-library-licences.html
 cp "$SOURCE/LICENSE" Binaries/tinyasr-LICENSE.txt
 echo "$COMMIT" > Binaries/tinyasr-commit.txt
-echo "Built Binaries/CTinyASR.xcframework from tinyasr $COMMIT"
+echo "Built Binaries/CTinyASR.xcframework from tinyasr $COMMIT with the changes in Engine/"

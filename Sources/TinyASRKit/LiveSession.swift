@@ -45,8 +45,7 @@ public actor LiveSession {
     ///
     /// Samples outside -1...1 are limited to it, and ones that are not numbers count as silence.
     public func push(_ samples: [Float]) throws -> [LiveEvent] {
-        guard let engine else { throw TinyASRError.alreadyFinished }
-        return try engine.push(samples)
+        try withEngine { try $0.push(samples) }
     }
 
     /// Ends the audio and returns the last words. The session cannot be used after this.
@@ -56,11 +55,22 @@ public actor LiveSession {
         return try engine.finish()
     }
 
+    /// After an error in the engine the session is over.
+    func withEngine<Result>(_ work: (Engine) throws -> Result) throws -> Result {
+        guard let engine else { throw TinyASRError.alreadyFinished }
+        do {
+            return try work(engine)
+        } catch {
+            if case TinyASRError.engineFailed = error { self.engine = nil }
+            throw error
+        }
+    }
+
     /// Owns the engine's sessions, and keeps the model they read from alive.
     ///
     /// The engine keeps all audio until a sentence ends, so silence would fill the memory: 230 MB an hour. After half a
     /// minute without a word, a new engine session takes over.
-    private final class Engine {
+    final class Engine {
         private static let piece = 1_600
         private static let longestSilence = 30 * 16_000
         /// Given to the new session too, because a word may just have begun.
@@ -90,14 +100,14 @@ public actor LiveSession {
             self.savesPower = savesPower
         }
 
-        deinit { tinyasr_session_free(handle) }
+        deinit { guarded_session_free(handle) }
 
         private static func session(model: SpeechModel, code: String, savesPower: Bool) throws -> OpaquePointer {
-            let (session, reason) = withEngineError { error, size in
-                tinyasr_session_new(
+            let session = try engineCall { error, size in
+                guarded_session_new(
                     model.handle, code, { ProcessInfo.processInfo.systemUptime }, 0, savesPower ? 1 : 0, error, size)
             }
-            guard let session else { throw TinyASRError.unexpectedResponse(reason) }
+            guard let session else { throw TinyASRError.engineFailed("no answer") }
             return session
         }
 
@@ -121,8 +131,10 @@ public actor LiveSession {
         }
 
         private func hear(_ samples: ArraySlice<Float>) throws -> [LiveEvent] {
-            let events = try events(
-                samples.withUnsafeBufferPointer { tinyasr_session_push(handle, $0.baseAddress, $0.count) })
+            let json = try samples.withUnsafeBufferPointer { samples in
+                try engineCall { guarded_session_push(handle, samples.baseAddress, samples.count, $0, $1) }
+            }
+            let events = try events(json)
             for event in events {
                 switch event {
                 case .final(let words) where !words.isEmpty:
@@ -138,7 +150,7 @@ public actor LiveSession {
 
         private func startAgain() throws -> [LiveEvent] {
             let next = try Self.session(model: model, code: code, savesPower: savesPower)
-            tinyasr_session_free(handle)
+            guarded_session_free(handle)
             handle = next
             let overlap = recent.suffix(Self.overlap)
             sessionStart = pushed - overlap.count
@@ -149,7 +161,7 @@ public actor LiveSession {
         /// Some models end silence with a word nobody said, such as "Hvala." in Slovenian. Like a very short word that
         /// was spoken, it appears from nowhere here, so the engine's voice detector decides which of the two it is.
         func finish() throws -> [LiveEvent] {
-            let events = try events(tinyasr_session_finish(handle))
+            let events = try events(engineCall { guarded_session_finish(handle, $0, $1) })
             if hasProvisionalWords || events.isEmpty { return events }
             return try RecordedSpeech.words(in: recent, model: model, code: code).isEmpty ? [] : events
         }

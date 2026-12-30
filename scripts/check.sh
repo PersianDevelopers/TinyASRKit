@@ -16,6 +16,9 @@ commits=$(grep -hoE '\b[0-9a-f]{40}\b' scripts/build-engine.sh scripts/fetch-tes
   Binaries/tinyasr-commit.txt Sources/TinyASRKit/SpeechModel.swift README.md THIRD_PARTY_NOTICES.md | sort -u)
 [ "$(wc -l <<< "$commits")" -eq 1 ] || { echo "different tinyasr commits: $commits" >&2; exit 1; }
 
+step "The engine is built from Engine/"
+for headers in Binaries/CTinyASR.xcframework/*/Headers; do cmp Engine/guarded.h "$headers/guarded.h"; done
+
 step "Nothing private in the repository"
 # Rust's licences name their authors, as they must.
 if git grep -nE '/Users/[a-z]|@gmai[l]|RecordMar[k]' -- . ':!Binaries/Rust-standard-library-licences.html'; then

@@ -1,0 +1,109 @@
+import Foundation
+import Testing
+
+@testable import TinyASRKit
+
+@Suite struct LiveSessionTests {
+    @Test(arguments: [Clip.english, .georgian]) func liveTextIsExact(clip: Clip) async throws {
+        let samples = try clip.samples()
+        let words = try await finalWords(samples, in: try await session(for: clip))
+        #expect(words.text == clip.text)
+        #expect(zip(words, words.dropFirst()).allSatisfy { $0.start <= $1.start })
+        let length = Double(samples.count) / 16_000
+        #expect(words.allSatisfy { $0.start >= 0 && $0.start <= $0.end && $0.end <= length + 0.5 })
+    }
+
+    @Test func wordsAppearBeforeTheyAreFinal() async throws {
+        let session = try await session(for: .english)
+        var sawProvisional = false
+        for piece in try Clip.english.samples().pieces(of: 1_600) {
+            for case .provisional(let words) in try await session.push(piece) where !words.isEmpty {
+                sawProvisional = true
+            }
+        }
+        #expect(sawProvisional)
+    }
+
+    @Test func pieceSizeDoesNotLoseWords() async throws {
+        let words = try await finalWords(
+            try Clip.english.samples(), pieces: 97, in: try await session(for: .english))
+        #expect(words.text == Clip.english.text)
+    }
+
+    @Test func silenceAndNothingGiveNoWords() async throws {
+        let session = try await session(for: .english)
+        #expect(try await session.push([]).finalWords.isEmpty)
+        #expect(try await finalWords([Float](repeating: 0, count: 5 * 16_000), in: session).isEmpty)
+    }
+
+    /// The engine alone ends this silence with "Hvala.", "Thank you."
+    @Test func silenceDoesNotInventAWord() async throws {
+        let session = try await TestData.model("bg-sr-hr-bs-sl-mk").liveSession(language: "sl")
+        #expect(try await finalWords([Float](repeating: 0, count: 3 * 16_000), in: session).isEmpty)
+    }
+
+    @Test func brokenSamplesAreTreatedAsSilence() async throws {
+        let broken: [Float] = [.nan, .infinity, -.infinity]
+        let second = (0..<16_000).map { broken[$0 % 3] }
+        let words = try await finalWords(
+            second + (try Clip.english.samples()), in: try await session(for: .english))
+        #expect(words.text == Clip.english.text)
+    }
+
+    @Test func aFinishedSessionRefusesMore() async throws {
+        let session = try await session(for: .english)
+        _ = try await session.finish()
+        await #expect(throws: TinyASRError.alreadyFinished) { try await session.push([0]) }
+        await #expect(throws: TinyASRError.alreadyFinished) { try await session.finish() }
+    }
+
+    @Test func aSessionOutlivesItsModel() async throws {
+        var model: SpeechModel? = try await SpeechModel.load(
+            recognizer: TestData.folder.appending(path: "en-es-it-pt.tzf"), voiceDetector: TestData.voiceDetector)
+        weak let released = model
+        var session: LiveSession? = try model?.liveSession(language: "en")
+        model = nil
+        #expect(try await finalWords(try Clip.english.samples(), in: try #require(session)).text == Clip.english.text)
+        session = nil
+        #expect(released == nil, "nothing uses the model any more, so its memory must be free")
+    }
+
+    @Test func twoSessionsShareAModel() async throws {
+        let samples = try Clip.english.samples()
+        let (one, two) = (try await session(for: .english), try await session(for: .english))
+        async let first = finalWords(samples, in: one)
+        async let second = finalWords(samples, in: two)
+        #expect(try await first.text == Clip.english.text)
+        #expect(try await second.text == Clip.english.text)
+    }
+
+    @Test(arguments: ["", "xx", "en,es"]) func vagueLanguagesAreRefused(language: String) async throws {
+        let model = try await TestData.model("en-es-it-pt")
+        #expect(throws: TinyASRError.unsupportedLanguage(language, available: model.languages)) {
+            try model.liveSession(language: language)
+        }
+    }
+
+    @Test func languagesIgnoreCase() async throws {
+        _ = try await TestData.model("en-es-it-pt").liveSession(language: "EN")
+    }
+
+    private func session(for clip: Clip) async throws -> LiveSession {
+        try await TestData.model(clip.model).liveSession(language: clip.name)
+    }
+
+    private func finalWords(_ samples: [Float], pieces: Int = 1_600, in session: LiveSession) async throws -> [Word] {
+        var words: [Word] = []
+        for piece in samples.pieces(of: pieces) { words += try await session.push(piece).finalWords }
+        return try await words + session.finish().finalWords
+    }
+}
+
+extension [LiveEvent] {
+    var finalWords: [Word] {
+        flatMap { event -> [Word] in
+            guard case .final(let words) = event else { return [] }
+            return words
+        }
+    }
+}

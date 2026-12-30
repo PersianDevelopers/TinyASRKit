@@ -5,7 +5,8 @@ An app that uses TinyASRKit ships the first three. It must show their notices, a
 ## tinyasr
 
 <https://github.com/dkaraush/tinyasr>, by Dmytro Karaush, commit `c2e03f26442ab2e4b9e14c3919a85eede2f86d84`. Code and
-models are under the Apache License 2.0; the text is in [LICENSE](LICENSE). The code is used unchanged.
+models are under the Apache License 2.0; the text is in
+[tinyasr-LICENSE.txt](Licences/tinyasr-LICENSE.txt). The code is used unchanged.
 
 ## Rust standard library 1.101.0
 

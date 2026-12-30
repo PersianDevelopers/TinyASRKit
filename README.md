@@ -1,7 +1,7 @@
 # TinyASRKit
 
 [![Checks](https://github.com/PersianDevelopers/TinyASRKit/actions/workflows/checks.yml/badge.svg)](https://github.com/PersianDevelopers/TinyASRKit/actions/workflows/checks.yml)
-[![Licence](https://img.shields.io/badge/licence-Apache%202.0-blue)](LICENSE)
+[![Licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 ![Platforms](https://img.shields.io/badge/platforms-iOS%2017%20%7C%20macOS%2014-lightgrey)
 
 Speech to text in more than 70 languages, on the device, from Swift. TinyASRKit runs the small
@@ -95,5 +95,7 @@ func caption(_ audio: AsyncStream<[Float]>, with model: SpeechModel) async throw
 - [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) by ESPnet: most of the training data. CC BY 3.0.
 - [kotib.ai](https://kotib.ai/): helped tinyasr with the Uzbek model.
 
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) has the details. TinyASRKit itself is under the
-[Apache License 2.0](LICENSE).
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) has the details.
+
+TinyASRKit itself is under the [MIT License](LICENSE). The engine and the models are tinyasr's, under the
+[Apache License 2.0](Licences/tinyasr-LICENSE.txt); an app that ships them must include that text too.

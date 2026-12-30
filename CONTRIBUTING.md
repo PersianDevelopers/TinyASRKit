@@ -16,4 +16,4 @@ scripts/check.sh            # every check that runs on a pull request
 - Wrong words are usually the model's doing. Please report those to
   [tinyasr](https://github.com/dkaraush/tinyasr/issues), and anything about this package here.
 
-By contributing you agree that your work is under the [Apache License 2.0](LICENSE).
+By contributing you agree that your work is under the [MIT License](LICENSE).

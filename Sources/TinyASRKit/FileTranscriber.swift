@@ -16,25 +16,65 @@ extension SpeechModel {
 
     /// Recognises an audio file, in any format `AVAudioFile` can read. A long file is read a piece at a time.
     ///
-    /// Cancelling the task that reads the updates stops the work.
-    public func transcribe(_ file: URL, language: String) -> AsyncThrowingStream<FileProgress, any Error> {
-        AsyncThrowingStream { continuation in
-            let work = Task(priority: .userInitiated) {
-                do {
-                    let transcriber = try self.fileTranscriber(language: language)
-                    var audio = try AudioFileReader(file)
-                    while let piece = try audio.next() {
-                        try Task.checkCancellation()
-                        var words = try await transcriber.push(piece.samples)
-                        if piece.isLast { words += try await transcriber.finish() }
-                        continuation.yield(FileProgress(words: words, fraction: piece.fraction))
-                    }
-                    continuation.finish()
-                } catch {
-                    continuation.finish(throwing: error)
-                }
+    /// The work starts with the loop that reads the updates, and stops when that loop is left. If the task is cancelled,
+    /// the loop throws `CancellationError`. If the file turns out to be damaged, the loop throws after the last words
+    /// that could be heard.
+    public func transcribe(_ file: URL, language: String) -> FileTranscription {
+        FileTranscription(model: self, file: file, language: language)
+    }
+}
+
+/// The updates of `SpeechModel.transcribe(_:language:)`. Every loop over it transcribes the file from the beginning.
+public struct FileTranscription: AsyncSequence, Sendable {
+    public typealias Element = FileProgress
+
+    let model: SpeechModel
+    let file: URL
+    let language: String
+
+    public struct AsyncIterator: AsyncIteratorProtocol {
+        var updates: AsyncThrowingStream<FileProgress, any Error>.Iterator
+
+        public mutating func next() async throws -> FileProgress? {
+            if let update = try await updates.next() { return update }
+            // The stream just ends when its task is cancelled, which would look like a complete transcript.
+            try Task.checkCancellation()
+            return nil
+        }
+    }
+
+    public func makeAsyncIterator() -> AsyncIterator {
+        let (updates, continuation) = AsyncThrowingStream.makeStream(of: FileProgress.self)
+        let work = Task(priority: .userInitiated) { [self] in
+            do {
+                try await run(continuation)
+                continuation.finish()
+            } catch {
+                continuation.finish(throwing: error)
             }
-            continuation.onTermination = { _ in work.cancel() }
+        }
+        continuation.onTermination = { _ in work.cancel() }
+        return AsyncIterator(updates: updates.makeAsyncIterator())
+    }
+
+    private func run(_ updates: AsyncThrowingStream<FileProgress, any Error>.Continuation) async throws {
+        let transcriber = try model.fileTranscriber(language: language)
+        var audio = try AudioFileReader(file)
+        var fraction = 0.0
+        while true {
+            try Task.checkCancellation()
+            let piece: AudioFileReader.Piece
+            do {
+                guard let next = try audio.next() else { return }
+                piece = next
+            } catch {
+                updates.yield(FileProgress(words: try await transcriber.finish(), fraction: fraction))
+                throw error
+            }
+            var words = try await transcriber.push(piece.samples)
+            if piece.isLast { words += try await transcriber.finish() }
+            fraction = piece.fraction
+            updates.yield(FileProgress(words: words, fraction: fraction))
         }
     }
 }

@@ -17,14 +17,39 @@ import Testing
         #expect(middle.max() ?? 0 > 0.7, "the volume must stay the same")
     }
 
-    @Test func sixteenBitSamplesAreRead() throws {
+    @Test(arguments: [AVAudioCommonFormat.pcmFormatInt16, .pcmFormatInt32], [true, false])
+    func wholeNumberSamplesAreRead(kind: AVAudioCommonFormat, interleaved: Bool) throws {
         let format = try #require(
-            AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 48_000, channels: 2, interleaved: true))
+            AVAudioFormat(commonFormat: kind, sampleRate: 48_000, channels: 2, interleaved: interleaved))
         let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4_800))
         buffer.frameLength = 4_800
-        for index in 0..<9_600 { buffer.int16ChannelData![0][index] = 16_384 }
+        for channel in 0..<2 {
+            for frame in 0..<4_800 {
+                buffer.int16ChannelData?[channel][frame * buffer.stride] = 16_384
+                buffer.int32ChannelData?[channel][frame * buffer.stride] = 1 << 30
+            }
+        }
         let samples = try convert([buffer])
         #expect(abs(samples[800] - 0.5) < 0.01)
+    }
+
+    @Test func aFinishedConverterRefusesMore() throws {
+        let buffer = try tone(rate: 48_000, channels: 1, loud: [0])[0]
+        let converter = try SampleConverter(from: buffer.format)
+        _ = try converter.convert(buffer)
+        _ = try converter.finish()
+        #expect(throws: TinyASRError.alreadyFinished) { try converter.convert(buffer) }
+        #expect(throws: TinyASRError.alreadyFinished) { try converter.finish() }
+    }
+
+    /// What a microphone reports when the app may not use it.
+    @Test func aFormatWithoutARateIsRefused() throws {
+        var description = AudioStreamBasicDescription(
+            mSampleRate: 0, mFormatID: kAudioFormatLinearPCM,
+            mFormatFlags: kAudioFormatFlagsNativeFloatPacked | kAudioFormatFlagIsNonInterleaved, mBytesPerPacket: 4,
+            mFramesPerPacket: 1, mBytesPerFrame: 4, mChannelsPerFrame: 1, mBitsPerChannel: 32, mReserved: 0)
+        let format = try #require(AVAudioFormat(streamDescription: &description))
+        #expect(throws: TinyASRError.self) { try SampleConverter(from: format) }
     }
 
     @Test(arguments: [2, 4]) func aQuietFirstChannelDoesNotHideTheOthers(channels: Int) throws {

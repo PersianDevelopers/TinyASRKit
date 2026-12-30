@@ -49,5 +49,6 @@ SOFTWARE.
 
 ## Test clips
 
-`Tests/TinyASRKitTests/Clips/` has two recordings from [FLEURS](https://huggingface.co/datasets/google/fleurs) by
-Google, unchanged, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). They are not part of the library.
+`Tests/TinyASRKitTests/Clips/` has recordings from [FLEURS](https://huggingface.co/datasets/google/fleurs) by Google,
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `en.wav` and `ka.wav` are unchanged; `is.wav` is two
+recordings joined, with half a second of silence after each, as 16-bit audio. They are not part of the library.

@@ -9,9 +9,11 @@ public final class SampleConverter {
     private let mono: AVAudioFormat
     private let output = AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1)!
     private let converter: AVAudioConverter
+    private var isFinished = false
 
     public init(from format: AVAudioFormat) throws {
-        guard [.pcmFormatFloat32, .pcmFormatInt16, .pcmFormatInt32].contains(format.commonFormat),
+        guard format.sampleRate > 0, format.channelCount > 0,
+            [.pcmFormatFloat32, .pcmFormatInt16, .pcmFormatInt32].contains(format.commonFormat),
             let mono = AVAudioFormat(standardFormatWithSampleRate: format.sampleRate, channels: 1),
             let converter = AVAudioConverter(from: mono, to: output)
         else { throw TinyASRError.unreadableAudio("this audio format is not supported") }
@@ -22,15 +24,18 @@ public final class SampleConverter {
 
     /// The samples that are ready. A few stay behind until the next buffer.
     public func convert(_ buffer: AVAudioPCMBuffer) throws -> [Float] {
+        if isFinished { throw TinyASRError.alreadyFinished }
         guard buffer.format == input else {
             throw TinyASRError.unreadableAudio("the format changed in the middle")
         }
         return try run(Input(try mixed(buffer)), capacity: buffer.frameLength)
     }
 
-    /// The last samples, once there are no more buffers.
+    /// The last samples, once there are no more buffers. The converter cannot be used after this.
     public func finish() throws -> [Float] {
-        try run(Input(nil), capacity: 0)
+        if isFinished { throw TinyASRError.alreadyFinished }
+        isFinished = true
+        return try run(Input(nil), capacity: 0)
     }
 
     /// The average of all channels. `AVAudioConverter` keeps only the first of three or more, which may be silent.

@@ -42,7 +42,8 @@ git -C "$SOURCE" checkout -q --force --detach "$COMMIT"
 [ "$(git -C "$SOURCE" rev-parse HEAD)" = "$COMMIT" ] || { echo "tinyasr is not at $COMMIT" >&2; exit 1; }
 
 # --- Build ---
-export RUSTFLAGS="--remap-path-prefix=$SOURCE=tinyasr"
+unset RUSTFLAGS
+export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$SOURCE=tinyasr"  # unlike RUSTFLAGS, allows spaces
 libraries=()
 rm -rf "$WORK/headers" "$WORK/CTinyASR.xcframework"
 mkdir -p "$WORK/headers"
@@ -56,7 +57,7 @@ MAP
 for target in "${TARGETS[@]}"; do
   (cd "$SOURCE" && cargo rustc --offline --release --features c-api --target "$target" --crate-type staticlib)
   library="$SOURCE/target/$target/release/libtinyasr.a"
-  strip -S "$library" 2>/dev/null
+  strip -S "$library"
   libraries+=(-library "$library" -headers "$WORK/headers")
 done
 xcodebuild -create-xcframework "${libraries[@]}" -output "$WORK/CTinyASR.xcframework"

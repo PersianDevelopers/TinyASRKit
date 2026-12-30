@@ -77,13 +77,16 @@ func caption(_ audio: AsyncStream<[Float]>, with model: SpeechModel) async throw
 - **One language at a time.** You choose it; the engine does not detect it. `model.languages` lists the codes.
 - **Accuracy differs a lot between languages.** tinyasr publishes scores for clean, read speech. Real recordings are
   harder, so test with your own.
-- **Heat.** Live speech saves power unless you ask it not to. In our test an iPhone 15 stayed cool for 30 minutes with
-  it, and overheated after 26 without.
+- **Heat.** Live speech saves power unless you ask it not to. In our tests an iPhone 15 stayed cool for 30 minutes with
+  it, and overheated after 26 without. Already warm and charging, it overheated within 5 even with it.
 - **Slow devices.** If the engine cannot keep up, audio waits in memory. Compare what you have pushed with the clock, and
   stop when it falls behind.
 - **Crashes.** Damaged models give errors, but a bug inside the engine would end your app. Save recordings as you go.
 - **Recordings** use the engine's simple search, with a second look at long stretches without words. In our test of 36
-  languages this got 14.3% of the words wrong, and the engine's own setting 19.7%, because it leaves sentences out.
+  languages this got about 14% of the words wrong, and the engine's own setting about 20%, because it leaves
+  sentences out. We tuned it on the same recordings, so expect a smaller gain on yours.
+- **Cancelling.** If the task is cancelled, the loop throws `CancellationError`: what you have is not complete.
+- **New versions** may add cases to `LiveEvent` and `TinyASRError`.
 
 ## Credits
 

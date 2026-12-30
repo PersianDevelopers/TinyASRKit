@@ -60,7 +60,11 @@ final class GapFreeSpeech {
     /// A stretch without words is looked at in parts of about this length, so that memory stays small.
     private static let longestStretch = 30.0
 
+    /// Audio goes to the engine in parts of this many samples. In small ones it can lose the first word after a pause.
+    private static let part = 5 * 16_000
+
     private let speech: RecordedSpeech
+    private var waiting: [Float] = []
     /// The audio from `heardUntil` on.
     private var audio: [Float] = []
     private var pushed = 0
@@ -70,7 +74,13 @@ final class GapFreeSpeech {
     init(_ speech: RecordedSpeech) { self.speech = speech }
 
     func push(_ samples: [Float]) throws -> [Word] {
-        let samples = usableSamples(samples)
+        waiting += usableSamples(samples)
+        return waiting.count >= Self.part ? try pushWaiting() : []
+    }
+
+    private func pushWaiting() throws -> [Word] {
+        let samples = waiting
+        waiting = []
         audio += samples
         pushed += samples.count
         var words = try complete(speech.push(samples))
@@ -80,7 +90,7 @@ final class GapFreeSpeech {
     }
 
     func finish() throws -> [Word] {
-        try complete(speech.finish()) + missingWords(until: Double(pushed) / 16_000)
+        try pushWaiting() + complete(speech.finish()) + missingWords(until: Double(pushed) / 16_000)
     }
 
     private func complete(_ words: [Word]) throws -> [Word] {
@@ -103,9 +113,7 @@ final class GapFreeSpeech {
         heardUntil = end
         return try RecordedSpeech.words(
             in: Array(audio[first..<last]), model: speech.model, code: speech.code
-        ).map {
-            Word(text: $0.text, start: start + $0.start, end: start + $0.end, joinsPrevious: $0.joinsPrevious)
-        }
+        ).map { $0.moved(by: start) }
     }
 
     private func forget() {

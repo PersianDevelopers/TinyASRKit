@@ -4,7 +4,7 @@ Thank you for helping. Please open an issue before a large change, so that we ag
 
 ```sh
 scripts/build-engine.sh     # builds tinyasr; installs Rust inside .engine/ if you do not have the right version
-scripts/fetch-test-data.sh  # downloads the test models, about 120 MB
+scripts/fetch-test-data.sh  # downloads the test models, about 145 MB
 scripts/check.sh            # every check that runs on a pull request
 ```
 

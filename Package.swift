@@ -9,7 +9,11 @@ let package = Package(
     ],
     targets: [
         .binaryTarget(name: "CTinyASR", path: "Binaries/CTinyASR.xcframework"),
-        .target(name: "TinyASRKit", dependencies: ["CTinyASR"]),
+        .target(
+            name: "TinyASRKit",
+            dependencies: ["CTinyASR"],
+            resources: [.copy("PrivacyInfo.xcprivacy")]
+        ),
         .testTarget(
             name: "TinyASRKitTests",
             dependencies: ["TinyASRKit"],

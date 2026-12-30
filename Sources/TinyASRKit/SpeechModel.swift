@@ -13,6 +13,8 @@ public final class SpeechModel: Sendable {
     /// The tinyasr commit this package is built from and tested with.
     public static let engineCommit = "c2e03f26442ab2e4b9e14c3919a85eede2f86d84"
 
+    static var privacyManifest: URL? { Bundle.module.url(forResource: "PrivacyInfo", withExtension: "xcprivacy") }
+
     /// Used only for calls the engine allows from several threads at once.
     nonisolated(unsafe) let handle: OpaquePointer
 

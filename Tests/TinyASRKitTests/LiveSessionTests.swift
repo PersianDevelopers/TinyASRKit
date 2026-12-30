@@ -48,6 +48,44 @@ import Testing
         #expect(try await finalWords(word, in: try await session(for: .georgian)).text == "Პირამიდა")
     }
 
+    /// A pause and 0.3 s of speech right before the end, which the engine first shows at the end.
+    @Test(arguments: [24_000, 40_000, 80_000]) func largePiecesKeepTheLastWords(from start: Int) async throws {
+        let speech = try Clip.georgian.samples()
+        let audio = speech + [Float](repeating: 0, count: 16_000) + speech[start..<start + 4_800]
+        let small = try await finalWords(audio, in: try await session(for: .georgian))
+        let whole = try await finalWords(audio, pieces: audio.count, in: try await session(for: .georgian))
+        #expect(small.count > 9)
+        #expect(whole.text == small.text)
+    }
+
+    /// The engine alone keeps every second of silence, 230 MB an hour.
+    @Test func longSilenceTakesNoMemoryAndLosesNoSpeech() async throws {
+        let speech = try Clip.english.samples()
+        let session = try await session(for: .english)
+        var words: [Word] = []
+        var pushed = 0
+        var starts: [Double] = []
+        // Speech begins at a different moment each time, also around where the silence is let go.
+        for silence in [20.0, 29.6, 29.9, 30.0, 30.1, 30.4, 95.0] {
+            let audio = [Float](repeating: 0, count: Int(silence * 16_000)) + speech
+            starts.append(Double(pushed) / 16_000 + silence)
+            for piece in audio.pieces(of: 1_600) {
+                words += try await session.push(piece).finalWords
+                #expect(await session.secondsHeld <= 30)
+            }
+            pushed += audio.count
+        }
+        words += try await session.finish().finalWords
+        #expect(words.text == Array(repeating: Clip.english.text, count: 7).joined(separator: " "))
+        let firsts = words.filter { $0.text == "Many" }.map(\.start)
+        #expect(firsts.count == 7)
+        #expect(zip(firsts, starts).allSatisfy { abs($0 - $1) < 1.5 }, "\(firsts) \(starts)")
+    }
+
+    @Test func loudSamplesAreLimited() {
+        #expect(usableSamples([2, -3, 0.5, .nan, .infinity]) == [1, -1, 0.5, 0, 0])
+    }
+
     @Test func silenceAfterSpeechDoesNotInventAWord() async throws {
         let session = try await TestData.model("bg-sr-hr-bs-sl-mk").liveSession(language: "sl")
         for piece in (try Clip.english.samples() + [Float](repeating: 0, count: 8 * 16_000)).pieces(of: 1_600) {

@@ -15,6 +15,12 @@ struct Clip: Sendable, CustomTestStringConvertible {
         name: "ka", model: "ka-hy",
         text: "Გიზას დიდი პირამიდა 7 საოცრებიდან ჩვენამდე მოღწეული ერთადერთი საოცრებაა.")
 
+    /// Two sentences. The engine leaves out the first in one pass.
+    static let icelandicPair = (
+        url: Bundle.module.url(forResource: "is", withExtension: "wav", subdirectory: "Clips")!,
+        secondSentence: 13.7
+    )
+
     var url: URL { Bundle.module.url(forResource: name, withExtension: "wav", subdirectory: "Clips")! }
 
     func samples() throws -> [Float] {

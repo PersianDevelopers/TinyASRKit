@@ -16,7 +16,7 @@ extension SpeechModel {
     /// - Parameters:
     ///   - language: one of `languages`, in upper or lower case.
     ///   - savesPower: does less work on words that are not final yet. Without it an iPhone 15 overheated after 26
-    ///     minutes; with it, it stayed cool.
+    ///     minutes; with it, it stayed cool. Charging a warm phone overheated it either way.
     public func liveSession(language: String, savesPower: Bool = true) throws -> LiveSession {
         try LiveSession(model: self, language: language, savesPower: savesPower)
     }
@@ -37,7 +37,11 @@ public actor LiveSession {
         engine = try Engine(model: model, language: language, savesPower: savesPower)
     }
 
+    /// How much audio without words the engine keeps in memory.
+    var secondsHeld: Double { engine?.secondsHeld ?? 0 }
+
     /// Recognises the next piece of audio: 16 kHz, one channel, any length.
+    /// About 0.1 seconds at a time shows words soonest.
     ///
     /// Samples outside -1...1 are limited to it, and ones that are not numbers count as silence.
     public func push(_ samples: [Float]) throws -> [LiveEvent] {
@@ -52,44 +56,94 @@ public actor LiveSession {
         return try engine.finish()
     }
 
-    /// Owns the engine's session, and keeps the model it reads from alive.
+    /// Owns the engine's sessions, and keeps the model they read from alive.
+    ///
+    /// The engine keeps all audio until a sentence ends, so silence would fill the memory: 230 MB an hour. After half a
+    /// minute without a word, a new engine session takes over.
     private final class Engine {
+        private static let piece = 1_600
+        private static let longestSilence = 30 * 16_000
+        /// Given to the new session too, because a word may just have begun.
+        private static let overlap = 2 * 16_000
+
         private let model: SpeechModel
         private let code: String
-        private let handle: OpaquePointer
+        private let savesPower: Bool
+        private var handle: OpaquePointer
+
+        private var pushed = 0
+        /// Where the audio of the current engine session begins.
+        private var sessionStart = 0
+        private var lastWord = 0
         /// Whether the engine has heard something it has not made final yet.
         private var hasProvisionalWords = false
         /// The audio since the last final words, but no more than five seconds.
         private var recent: [Float] = []
 
+        var secondsHeld: Double { Double(pushed - max(sessionStart, lastWord)) / 16_000 }
+
         init(model: SpeechModel, language: String, savesPower: Bool) throws {
             let code = try model.code(for: language)
+            handle = try Self.session(model: model, code: code, savesPower: savesPower)
+            self.model = model
+            self.code = code
+            self.savesPower = savesPower
+        }
+
+        deinit { tinyasr_session_free(handle) }
+
+        private static func session(model: SpeechModel, code: String, savesPower: Bool) throws -> OpaquePointer {
             let (session, reason) = withEngineError { error, size in
                 tinyasr_session_new(
                     model.handle, code, { ProcessInfo.processInfo.systemUptime }, 0, savesPower ? 1 : 0, error, size)
             }
             guard let session else { throw TinyASRError.unexpectedResponse(reason) }
-            self.model = model
-            self.code = code
-            handle = session
+            return session
         }
 
-        deinit { tinyasr_session_free(handle) }
-
+        /// In small pieces, so that what is remembered about the last words is exact.
         func push(_ samples: [Float]) throws -> [LiveEvent] {
             let samples = usableSamples(samples)
-            let events = try events(
-                samples.withUnsafeBufferPointer { tinyasr_session_push(handle, $0.baseAddress, $0.count) })
+            var events: [LiveEvent] = []
+            for start in stride(from: 0, to: samples.count, by: Self.piece) {
+                events += try pushPiece(samples[start..<min(start + Self.piece, samples.count)])
+            }
+            return events
+        }
+
+        private func pushPiece(_ samples: ArraySlice<Float>) throws -> [LiveEvent] {
+            pushed += samples.count
             recent += samples
             recent.removeFirst(max(0, recent.count - 5 * 16_000))
+            let events = try hear(samples)
+            if pushed - lastWord <= Self.longestSilence { return events }
+            return try events + startAgain()
+        }
+
+        private func hear(_ samples: ArraySlice<Float>) throws -> [LiveEvent] {
+            let events = try events(
+                samples.withUnsafeBufferPointer { tinyasr_session_push(handle, $0.baseAddress, $0.count) })
             for event in events {
                 switch event {
-                case .final(let words) where !words.isEmpty: recent = []
+                case .final(let words) where !words.isEmpty:
+                    recent = []
+                    lastWord = pushed
                 case .provisional(let words): hasProvisionalWords = !words.isEmpty
                 default: break
                 }
             }
+            if hasProvisionalWords { lastWord = pushed }
             return events
+        }
+
+        private func startAgain() throws -> [LiveEvent] {
+            let next = try Self.session(model: model, code: code, savesPower: savesPower)
+            tinyasr_session_free(handle)
+            handle = next
+            let overlap = recent.suffix(Self.overlap)
+            sessionStart = pushed - overlap.count
+            lastWord = pushed
+            return try hear(overlap)
         }
 
         /// Some models end silence with a word nobody said, such as "Hvala." in Slovenian. Like a very short word that
@@ -102,7 +156,18 @@ public actor LiveSession {
 
         private func events(_ json: UnsafePointer<CChar>?) throws -> [LiveEvent] {
             guard let json else { return [] }
-            return try EngineJSON.events(String(cString: json))
+            let start = Double(sessionStart) / 16_000
+            return try EngineJSON.events(String(cString: json)).map { $0.moved(by: start) }
+        }
+    }
+}
+
+extension LiveEvent {
+    fileprivate func moved(by seconds: TimeInterval) -> LiveEvent {
+        switch self {
+        case .final(let words): .final(words.map { $0.moved(by: seconds) })
+        case .provisional(let words): .provisional(words.map { $0.moved(by: seconds) })
+        case .pause(let at, let sentenceEnded): .pause(at: at + seconds, sentenceEnded: sentenceEnded)
         }
     }
 }

@@ -16,6 +16,10 @@ public struct Word: Sendable, Hashable {
         self.end = end
         self.joinsPrevious = joinsPrevious
     }
+
+    func moved(by seconds: TimeInterval) -> Word {
+        Word(text: text, start: start + seconds, end: end + seconds, joinsPrevious: joinsPrevious)
+    }
 }
 
 extension Sequence where Element == Word {

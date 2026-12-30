@@ -1,6 +1,6 @@
 # TinyASRKit
 
-[![Checks](https://github.com/OWNER/TinyASRKit/actions/workflows/checks.yml/badge.svg)](https://github.com/OWNER/TinyASRKit/actions/workflows/checks.yml)
+[![Checks](https://github.com/PersianDevelopers/TinyASRKit/actions/workflows/checks.yml/badge.svg)](https://github.com/PersianDevelopers/TinyASRKit/actions/workflows/checks.yml)
 [![Licence](https://img.shields.io/badge/licence-Apache%202.0-blue)](LICENSE)
 ![Platforms](https://img.shields.io/badge/platforms-iOS%2017%20%7C%20macOS%2014-lightgrey)
 
@@ -15,7 +15,7 @@ This is an independent package, not an official tinyasr project.
 Needs Xcode 27, and iOS 17 or macOS 14 on an Apple silicon device or simulator.
 
 ```sh
-git clone https://github.com/OWNER/TinyASRKit
+git clone https://github.com/PersianDevelopers/TinyASRKit
 cd TinyASRKit
 scripts/build-engine.sh
 ```

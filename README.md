@@ -29,7 +29,12 @@ In Xcode, choose File > Add Package Dependencies and paste:
 https://github.com/PersianDevelopers/TinyASRKit
 ```
 
-There is no numbered version yet, so choose the branch `main`.
+Choose **Up to Next Minor Version** from `0.1.0`: until 1.0, a new minor version may change the API. In a
+`Package.swift`:
+
+```
+.package(url: "https://github.com/PersianDevelopers/TinyASRKit", .upToNextMinor(from: "0.1.0"))
+```
 
 ## Models
 

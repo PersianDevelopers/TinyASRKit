@@ -81,7 +81,9 @@ import Testing
         let cancelled = ContinuousClock.now
         reading.cancel()
         _ = await reading.result
-        while released != nil, cancelled.duration(to: .now) < .seconds(5) { try await Task.sleep(for: .milliseconds(20)) }
+        while released != nil, cancelled.duration(to: .now) < .seconds(5) {
+            try await Task.sleep(for: .milliseconds(20))
+        }
         #expect(released == nil, "the work goes on, or its memory is still held")
         #expect(cancelled.duration(to: .now) < .seconds(2))
     }

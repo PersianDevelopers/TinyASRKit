@@ -1,0 +1,96 @@
+# TinyASRKit
+
+[![Checks](https://github.com/OWNER/TinyASRKit/actions/workflows/checks.yml/badge.svg)](https://github.com/OWNER/TinyASRKit/actions/workflows/checks.yml)
+[![Licence](https://img.shields.io/badge/licence-Apache%202.0-blue)](LICENSE)
+![Platforms](https://img.shields.io/badge/platforms-iOS%2017%20%7C%20macOS%2014-lightgrey)
+
+Speech to text in more than 70 languages, on the device, from Swift. TinyASRKit runs the small
+[tinyasr](https://github.com/dkaraush/tinyasr) models on iPhone, iPad and Mac: live speech and recorded files, with the
+time of every word. Nothing is sent anywhere.
+
+This is an independent package, not an official tinyasr project.
+
+## Install
+
+Needs Xcode 27, and iOS 17 or macOS 14 on an Apple silicon device or simulator.
+
+```sh
+git clone https://github.com/OWNER/TinyASRKit
+cd TinyASRKit
+scripts/build-engine.sh
+```
+
+Then add the folder to your app as a local package.
+
+## Models
+
+The package contains no models. They are in
+[tinyasr's repository](https://github.com/dkaraush/tinyasr/tree/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/models): one
+`.tzf` file for each group of languages, about 35 MB packed, and `silero_vad.onnx`, which finds speech and is always
+needed. Unpack the `.gz` files, and use the ones from this commit: a newer model may need a newer engine.
+
+## A recording
+
+Any audio file that `AVAudioFile` can open. Words arrive a sentence at a time.
+
+```swift
+func transcribe(_ recording: URL, recognizer: URL, voiceDetector: URL) async throws -> String {
+    let model = try await SpeechModel.load(recognizer: recognizer, voiceDetector: voiceDetector)
+    var words: [Word] = []
+    for try await progress in model.transcribe(recording, language: "en") {
+        words += progress.words
+        print("\(Int(progress.fraction * 100))%")
+    }
+    return words.text
+}
+```
+
+## Live speech
+
+`audio` is 16 kHz, one channel. `SampleConverter` makes that from the buffers of a microphone.
+
+```swift
+func caption(_ audio: AsyncStream<[Float]>, with model: SpeechModel) async throws {
+    let session = try model.liveSession(language: "en")
+    var final: [Word] = []
+
+    func show(_ events: [LiveEvent]) {
+        for event in events {
+            switch event {
+            case .final(let words): final += words
+            case .provisional(let words): print(final.text, words.text)
+            case .pause: break
+            }
+        }
+    }
+
+    for await samples in audio {
+        show(try await session.push(samples))
+    }
+    show(try await session.finish())
+    print(final.text)
+}
+```
+
+## Good to know
+
+- **One language at a time.** You choose it; the engine does not detect it. `model.languages` lists the codes.
+- **Accuracy differs a lot between languages.** tinyasr publishes scores for clean, read speech. Real recordings are
+  harder, so test with your own.
+- **Heat.** Live speech saves power unless you ask it not to. In our test an iPhone 15 stayed cool for 30 minutes with
+  it, and overheated after 26 without.
+- **Slow devices.** If the engine cannot keep up, audio waits in memory. Compare what you have pushed with the clock, and
+  stop when it falls behind.
+- **Crashes.** Damaged models give errors, but a bug inside the engine would end your app. Save recordings as you go.
+- **Recordings** use the engine's simple search, with a second look at long stretches without words. In our test of 36
+  languages this got 14.3% of the words wrong, and the engine's own setting 19.7%, because it leaves sentences out.
+
+## Credits
+
+- [tinyasr](https://github.com/dkaraush/tinyasr) by Dmytro Karaush: the engine and the models. Apache 2.0.
+- [Silero VAD](https://github.com/snakers4/silero-vad): finds the speech. MIT.
+- [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) by ESPnet: most of the training data. CC BY 3.0.
+- [kotib.ai](https://kotib.ai/): helped tinyasr with the Uzbek model.
+
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) has the details. TinyASRKit itself is under the
+[Apache License 2.0](LICENSE).

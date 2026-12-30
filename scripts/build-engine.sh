@@ -61,7 +61,13 @@ for target in "${TARGETS[@]}"; do
 done
 xcodebuild -create-xcframework "${libraries[@]}" -output "$WORK/CTinyASR.xcframework"
 
+# The library contains parts of Rust's own, whose licences must travel with it.
+licences="$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html"
+[ -f "$licences" ] || { echo "Rust's licence file is missing: $licences" >&2; exit 1; }
+
 mkdir -p Binaries
 rm -rf Binaries/CTinyASR.xcframework
 mv "$WORK/CTinyASR.xcframework" Binaries/
+cp "$licences" Binaries/Rust-standard-library-licences.html
+cp "$SOURCE/LICENSE" Binaries/tinyasr-LICENSE.txt
 echo "Built Binaries/CTinyASR.xcframework from tinyasr $COMMIT"

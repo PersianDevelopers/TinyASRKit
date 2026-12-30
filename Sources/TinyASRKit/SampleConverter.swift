@@ -75,7 +75,8 @@ public final class SampleConverter {
                 throw TinyASRError.unreadableAudio(failure?.localizedDescription ?? "it cannot be converted")
             }
             samples.append(
-                contentsOf: UnsafeBufferPointer(start: converted.floatChannelData![0], count: Int(converted.frameLength)))
+                contentsOf: UnsafeBufferPointer(
+                    start: converted.floatChannelData![0], count: Int(converted.frameLength)))
             if status != .haveData || converted.frameLength == 0 { return samples }
         }
     }

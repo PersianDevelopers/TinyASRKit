@@ -1,5 +1,5 @@
 #!/bin/bash
-# Every check, the same on a Mac and on GitHub. Run scripts/build-engine.sh and scripts/fetch-test-data.sh first.
+# Every check, the same on a Mac and on GitHub. Run scripts/fetch-test-data.sh first.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -13,11 +13,12 @@ for script in scripts/*.sh; do bash -n "$script"; done
 
 step "One engine version everywhere"
 commits=$(grep -hoE '\b[0-9a-f]{40}\b' scripts/build-engine.sh scripts/fetch-test-data.sh \
-  Sources/TinyASRKit/SpeechModel.swift README.md THIRD_PARTY_NOTICES.md | sort -u)
+  Binaries/tinyasr-commit.txt Sources/TinyASRKit/SpeechModel.swift README.md THIRD_PARTY_NOTICES.md | sort -u)
 [ "$(wc -l <<< "$commits")" -eq 1 ] || { echo "different tinyasr commits: $commits" >&2; exit 1; }
 
 step "Nothing private in the repository"
-if git grep -nIE '/Users/[a-z]|@gmai[l]|RecordMar[k]' -- .; then
+# Rust's licences name their authors, as they must.
+if git grep -nE '/Users/[a-z]|@gmai[l]|RecordMar[k]' -- . ':!Binaries/Rust-standard-library-licences.html'; then
   echo "remove the lines above" >&2
   exit 1
 fi

@@ -22,17 +22,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Reuse the engine and the test models
+      - name: Reuse the test models
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: cache
         with:
-          path: |
-            Binaries
-            TestData
-          key: engine-${{ hashFiles('scripts/build-engine.sh', 'scripts/fetch-test-data.sh') }}
-      - name: Build the engine
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: scripts/build-engine.sh
+          path: TestData
+          key: models-${{ hashFiles('scripts/fetch-test-data.sh') }}
       - name: Get the test models
         run: scripts/fetch-test-data.sh
       - name: Check

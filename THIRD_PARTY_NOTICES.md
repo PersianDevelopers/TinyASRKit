@@ -11,8 +11,8 @@ models are under the Apache License 2.0; the text is in
 ## Rust standard library 1.101.0
 
 Copyright The Rust Project Developers (see <https://thanks.rust-lang.org>). Under the Apache License 2.0 or the MIT
-licence, with parts under others. `scripts/build-engine.sh` puts the full notices beside the library, in
-`Binaries/Rust-standard-library-licences.html`. Whoever ships the library must ship them too.
+licence, with parts under others. The full notices are beside the library, in
+[Rust-standard-library-licences.html](Binaries/Rust-standard-library-licences.html). Whoever ships the library must ship them too.
 
 ## Silero VAD
 

@@ -1,7 +1,6 @@
 .build/
 .engine/
 .swiftpm/
-Binaries/
 TestData/
 DerivedData/
 xcuserdata/

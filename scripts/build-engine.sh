@@ -3,6 +3,7 @@
 #
 #   scripts/build-engine.sh
 #
+# The result is in the repository, so only a change of engine needs this.
 # Needs Xcode. Uses Rust 1.101.0 from RUSTUP_HOME and CARGO_HOME or from PATH if it is there; otherwise installs it
 # inside .engine/, so nothing else on the Mac changes.
 set -euo pipefail
@@ -71,4 +72,5 @@ rm -rf Binaries/CTinyASR.xcframework
 mv "$WORK/CTinyASR.xcframework" Binaries/
 cp "$licences" Binaries/Rust-standard-library-licences.html
 cp "$SOURCE/LICENSE" Binaries/tinyasr-LICENSE.txt
+echo "$COMMIT" > Binaries/tinyasr-commit.txt
 echo "Built Binaries/CTinyASR.xcframework from tinyasr $COMMIT"

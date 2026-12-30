@@ -14,13 +14,14 @@ This is an independent package, not an official tinyasr project.
 
 Needs Xcode 27, and iOS 17 or macOS 14 on an Apple silicon device or simulator.
 
-```sh
-git clone https://github.com/PersianDevelopers/TinyASRKit
-cd TinyASRKit
-scripts/build-engine.sh
+In Xcode, choose File > Add Package Dependencies and paste:
+
+```
+https://github.com/PersianDevelopers/TinyASRKit
 ```
 
-Then add the folder to your app as a local package.
+There is no numbered version yet, so choose the branch `main`. The engine is already compiled: you do not need Rust. To
+compile it yourself, run `scripts/build-engine.sh`.
 
 ## Models
 
